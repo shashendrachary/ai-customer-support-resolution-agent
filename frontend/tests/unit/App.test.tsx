@@ -1,10 +1,17 @@
-import { render, screen } from '@testing-library/react';
-import { expect, test } from 'vitest';
+import { screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
 
-import { App } from '../../src/App';
+import HomePage from '@pages/Home/HomePage';
 
-test('renders the application shell', () => {
-  render(<App />);
+import { renderWithProviders } from '../utils';
 
-  expect(screen.getByText('Support Resolution Platform')).toBeInTheDocument();
+describe('HomePage', () => {
+  it('renders the frontend foundation content', () => {
+    renderWithProviders(<HomePage />);
+
+    expect(
+      screen.getByRole('heading', { name: 'Support Resolution Platform' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Frontend foundation')).toBeInTheDocument();
+  });
 });

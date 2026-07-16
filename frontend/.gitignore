@@ -1,0 +1,7 @@
+dist/
+coverage/
+node_modules/
+vite.config.js
+vite.config.d.ts
+tailwind.config.js
+tailwind.config.d.ts
