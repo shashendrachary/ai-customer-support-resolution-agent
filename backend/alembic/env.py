@@ -8,8 +8,8 @@ from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from alembic import context
-from app.auth import models as auth_models  # noqa: F401
 from app.core.config import get_settings
+from app.db import registry  # noqa: F401
 from app.db.base import metadata
 
 config = context.config

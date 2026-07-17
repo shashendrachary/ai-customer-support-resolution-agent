@@ -48,6 +48,24 @@ JWT_REFRESH_TOKEN_EXPIRE_DAYS=7
 
 Customer, ticket, AI, chat, RAG, memory, and dashboard behavior are intentionally excluded.
 
+## Domain Model Foundation
+
+The domain layer defines production-ready SQLModel entities, schemas, repositories, and database
+migrations for the core business model. It includes:
+
+- Customers
+- Products
+- Orders and order items
+- Shipments
+- Support tickets
+- Conversations and messages
+- Knowledge articles
+- Attachments
+
+The domain layer provides database schema and reusable persistence primitives only. CRUD APIs,
+customer workflows, ticket workflows, AI, RAG, chat, and dashboard behavior are intentionally not
+implemented here.
+
 Database environment variables:
 
 ```bash

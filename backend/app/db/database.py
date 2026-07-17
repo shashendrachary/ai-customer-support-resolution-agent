@@ -6,6 +6,7 @@ from sqlalchemy.pool import StaticPool
 from sqlmodel import SQLModel
 
 from app.core.config import Settings, get_settings
+from app.db import registry  # noqa: F401
 
 
 def create_database_engine(settings: Settings | None = None) -> AsyncEngine:

@@ -16,14 +16,43 @@ def configure_openapi(app: FastAPI, settings: Settings) -> None:
         openapi_schema = get_openapi(
             title=settings.app_name,
             version="0.1.0",
-            summary="Backend API foundation for the support resolution platform.",
+            summary="Enterprise customer support resolution backend.",
             description=(
-                "Enterprise backend foundation. Business APIs, authentication, "
-                "database models, and AI behavior are intentionally not implemented."
+                "Production-oriented FastAPI backend for authentication, health checks, "
+                "conversation messaging, and knowledge-base article management. AI, RAG, "
+                "ticket workflows, and dashboard behavior are intentionally separate modules."
             ),
             routes=app.routes,
+            tags=[
+                {
+                    "name": "health",
+                    "description": "Service health, readiness, and liveness probes.",
+                },
+                {
+                    "name": "auth",
+                    "description": "JWT authentication and authorization foundation.",
+                },
+                {
+                    "name": "conversations",
+                    "description": "Conversation and message management endpoints.",
+                },
+                {
+                    "name": "knowledge-base",
+                    "description": (
+                        "Knowledge article management prepared for future semantic retrieval."
+                    ),
+                },
+            ],
         )
         openapi_schema["info"]["x-service-name"] = "support-resolution-backend"
+        components = openapi_schema.setdefault("components", {})
+        security_schemes = components.setdefault("securitySchemes", {})
+        security_schemes["JWT Bearer"] = {
+            "type": "http",
+            "scheme": "bearer",
+            "bearerFormat": "JWT",
+            "description": "JWT access token authentication.",
+        }
         app.openapi_schema = openapi_schema
         return app.openapi_schema
 

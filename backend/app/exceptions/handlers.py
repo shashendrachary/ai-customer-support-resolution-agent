@@ -69,7 +69,7 @@ async def validation_exception_handler(
 
 async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
     """Handle uncaught exceptions without leaking implementation details."""
-    logger.exception("unhandled_exception", path=str(request.url.path), exc_info=exc)
+    logger.exception("unhandled_exception", path=str(request.url.path), exc_info=True)
     return JSONResponse(
         status_code=HTTP_500_INTERNAL_SERVER_ERROR,
         content=_error_payload(

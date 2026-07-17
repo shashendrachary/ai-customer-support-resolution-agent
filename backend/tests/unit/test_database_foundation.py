@@ -5,17 +5,12 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 from sqlmodel import Field
 
-from app.core.config import Settings
 from app.db.base import BaseSQLModel
-from app.db.database import (
-    check_database_health,
-    create_database_engine,
-    dispose_database,
-    init_database,
-)
+from app.db.database import check_database_health, dispose_database
 from app.db.mixins import CreatedAtMixin, SoftDeleteMixin, UpdatedAtMixin, UUIDPrimaryKeyMixin
 from app.db.repository import Repository
 from app.db.session import create_session_factory
+from tests.unit.support import create_initialized_sqlite_engine
 
 
 class RepositoryTestEntity(
@@ -36,14 +31,7 @@ class RepositoryTestEntity(
 @pytest.fixture()
 async def test_engine() -> AsyncIterator[AsyncEngine]:
     """Create an isolated async database engine for unit tests."""
-    settings = Settings(
-        environment="test",
-        database_url="sqlite+aiosqlite:///:memory:",
-        database_echo=False,
-        database_pool_size=1,
-    )
-    engine = create_database_engine(settings)
-    await init_database(engine)
+    engine = await create_initialized_sqlite_engine()
 
     try:
         yield engine

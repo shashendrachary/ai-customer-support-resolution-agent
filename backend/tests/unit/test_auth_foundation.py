@@ -18,18 +18,13 @@ from app.core.config import Settings
 from app.db.database import create_database_engine, dispose_database, init_database
 from app.db.session import get_session
 from app.main import create_app
+from tests.unit.support import make_sqlite_settings
 
 
 @pytest.fixture()
 def auth_app() -> Iterator[FastAPI]:
     """Create a test app with an isolated database session dependency."""
-    settings = Settings(
-        environment="test",
-        database_url="sqlite+aiosqlite:///:memory:",
-        database_echo=False,
-        database_pool_size=1,
-        jwt_secret_key="test-secret-key",
-    )
+    settings = make_sqlite_settings(jwt_secret_key="test-secret-key")
     engine = create_database_engine(settings)
     session_factory = async_sessionmaker(engine, expire_on_commit=False)
     asyncio.run(init_database(engine))

@@ -16,9 +16,13 @@ from app.middleware.request_id import RequestIdMiddleware
 logger = get_logger(__name__)
 
 
-async def on_startup() -> None:
+async def on_startup(settings: Settings) -> None:
     """Run startup hooks."""
-    logger.info("backend_startup")
+    logger.info(
+        "backend_startup",
+        environment=settings.environment,
+        api_v1_prefix=settings.api_v1_prefix,
+    )
 
 
 async def on_shutdown() -> None:

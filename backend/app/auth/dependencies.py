@@ -1,4 +1,4 @@
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, status
@@ -44,7 +44,7 @@ async def get_current_user(
     return user
 
 
-def require_role(role_name: str) -> Callable[[User, AuthService], object]:
+def require_role(role_name: str) -> Callable[..., Awaitable[User]]:
     """Create a dependency requiring a role."""
 
     async def role_dependency(
@@ -58,7 +58,7 @@ def require_role(role_name: str) -> Callable[[User, AuthService], object]:
     return role_dependency
 
 
-def require_permission(permission_name: str) -> Callable[[User, AuthService], object]:
+def require_permission(permission_name: str) -> Callable[..., Awaitable[User]]:
     """Create a dependency requiring a permission."""
 
     async def permission_dependency(
