@@ -74,8 +74,10 @@ async def test_domain_models_persist_with_relationship_keys(domain_engine: Async
 
         customer = await customers.create(
             Customer(
+                customer_number="CUS-2026-000001",
+                first_name="Example",
+                last_name="Customer",
                 email="customer@example.com",
-                full_name="Example Customer",
                 status=CustomerStatus.ACTIVE,
             )
         )
@@ -179,7 +181,12 @@ def test_domain_model_tables_are_named() -> None:
 
 def test_support_ticket_required_fields_and_defaults() -> None:
     """Support ticket model should include required fields and safe defaults."""
-    customer = Customer(email="ticket@example.com", full_name="Ticket Customer")
+    customer = Customer(
+        customer_number="CUS-2026-000002",
+        first_name="Ticket",
+        last_name="Customer",
+        email="ticket@example.com",
+    )
     ticket = SupportTicket(
         ticket_number="TCK-DEFAULT",
         title="Default ticket",

@@ -20,15 +20,21 @@ class CustomerRepository:
         """Initialize the repository."""
         self.session = session
 
-    async def create_customer(self, payload: CustomerCreate) -> Customer:
+    async def create_customer(
+        self,
+        payload: CustomerCreate,
+        *,
+        customer_number: str,
+    ) -> Customer:
         """Create a customer."""
-        full_name = f"{payload.first_name} {payload.last_name}"
         customer = Customer(
-            email=payload.email,
-            full_name=full_name,
-            phone_number=payload.phone,
-            company_name=payload.company,
-            status=CustomerStatus.ACTIVE,
+            customer_number=customer_number,
+            first_name=payload.first_name,
+            last_name=payload.last_name,
+            email=str(payload.email).lower(),
+            phone=payload.phone,
+            company=payload.company,
+            status=payload.status,
         )
         self.session.add(customer)
         await self.session.flush()
@@ -41,9 +47,29 @@ class CustomerRepository:
 
     async def get_customer_by_email(self, email: str) -> Customer | None:
         """Return a customer by email."""
-        statement = select(Customer).where(Customer.email == email)
+        email_column = cast(ColumnElement[str], Customer.email)
+        statement = select(Customer).where(email_column == email.lower())
         result = await self.session.execute(statement)
         return result.scalars().first()
+
+    async def get_customer_by_phone(self, phone: str) -> Customer | None:
+        """Return a customer by phone."""
+        phone_column = cast(ColumnElement[str], Customer.phone)
+        statement = select(Customer).where(phone_column == phone)
+        result = await self.session.execute(statement)
+        return result.scalars().first()
+
+    async def get_latest_customer_number(self) -> str | None:
+        """Return the latest generated customer number."""
+        customer_number_column = cast(ColumnElement[str], Customer.customer_number)
+        statement = (
+            select(Customer.customer_number)
+            .where(customer_number_column.like("CUS-2026-%"))
+            .order_by(customer_number_column.desc())
+            .limit(1)
+        )
+        result = await self.session.execute(statement)
+        return result.scalar_one_or_none()
 
     async def update_customer(self, customer_id: UUID, payload: CustomerUpdate) -> Customer | None:
         """Update a customer."""
@@ -51,17 +77,11 @@ class CustomerRepository:
         if not customer:
             return None
 
-        if payload.first_name or payload.last_name:
-            first_name = payload.first_name or customer.full_name.split()[0]
-            last_name = payload.last_name or (
-                customer.full_name.split()[1] if len(customer.full_name.split()) > 1 else ""
-            )
-            customer.full_name = f"{first_name} {last_name}".strip()
-
-        if payload.phone is not None:
-            customer.phone_number = payload.phone
-        if payload.company is not None:
-            customer.company_name = payload.company
+        updates = payload.model_dump(exclude_unset=True)
+        if "email" in updates and updates["email"] is not None:
+            updates["email"] = str(updates["email"]).lower()
+        for field_name, value in updates.items():
+            setattr(customer, field_name, value)
 
         self.session.add(customer)
         await self.session.flush()
@@ -97,7 +117,7 @@ class CustomerRepository:
         if status:
             filters.append(cast(ColumnElement[bool], Customer.status == status))
         if company:
-            company_column = cast(ColumnElement[str], Customer.company_name)
+            company_column = cast(ColumnElement[str], Customer.company)
             filters.append(company_column.ilike(f"%{company}%"))
 
         if filters:
@@ -116,13 +136,15 @@ class CustomerRepository:
     async def search_customers(
         self,
         *,
-        name: str | None = None,
+        first_name: str | None = None,
+        last_name: str | None = None,
         email: str | None = None,
         phone: str | None = None,
+        company: str | None = None,
         page: int,
         page_size: int,
     ) -> tuple[Sequence[Customer], int]:
-        """Search for customers by name, email, or phone."""
+        """Search for customers by CRM fields."""
         safe_page = max(page, 1)
         safe_page_size = max(min(page_size, 100), 1)
         offset = (safe_page - 1) * safe_page_size
@@ -131,15 +153,21 @@ class CustomerRepository:
         count_statement = select(func.count()).select_from(Customer)
 
         filters: list[ColumnElement[bool]] = []
-        if name:
-            full_name_column = cast(ColumnElement[str], Customer.full_name)
-            filters.append(full_name_column.ilike(f"%{name}%"))
+        if first_name:
+            first_name_column = cast(ColumnElement[str], Customer.first_name)
+            filters.append(first_name_column.ilike(f"%{first_name}%"))
+        if last_name:
+            last_name_column = cast(ColumnElement[str], Customer.last_name)
+            filters.append(last_name_column.ilike(f"%{last_name}%"))
         if email:
             email_column = cast(ColumnElement[str], Customer.email)
             filters.append(email_column.ilike(f"%{email}%"))
         if phone:
-            phone_column = cast(ColumnElement[str], Customer.phone_number)
+            phone_column = cast(ColumnElement[str], Customer.phone)
             filters.append(phone_column.ilike(f"%{phone}%"))
+        if company:
+            company_column = cast(ColumnElement[str], Customer.company)
+            filters.append(company_column.ilike(f"%{company}%"))
 
         if not filters:
             # Return empty if no search criteria provided

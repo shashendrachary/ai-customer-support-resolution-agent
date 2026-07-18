@@ -33,29 +33,35 @@ class BaseReadSchema(BaseModel):
 class CustomerCreate(BaseModel):
     """Customer creation schema."""
 
+    customer_number: str = Field(min_length=1, max_length=32)
+    first_name: str = Field(min_length=1, max_length=100)
+    last_name: str = Field(min_length=1, max_length=100)
     email: EmailStr
-    full_name: str = Field(min_length=1, max_length=200)
-    phone_number: str | None = Field(default=None, max_length=32)
-    company_name: str | None = Field(default=None, max_length=200)
+    phone: str | None = Field(default=None, max_length=32)
+    company: str | None = Field(default=None, max_length=200)
     status: CustomerStatus = CustomerStatus.ACTIVE
 
 
 class CustomerUpdate(BaseModel):
     """Customer update schema."""
 
-    full_name: str | None = Field(default=None, min_length=1, max_length=200)
-    phone_number: str | None = Field(default=None, max_length=32)
-    company_name: str | None = Field(default=None, max_length=200)
+    first_name: str | None = Field(default=None, min_length=1, max_length=100)
+    last_name: str | None = Field(default=None, min_length=1, max_length=100)
+    email: EmailStr | None = None
+    phone: str | None = Field(default=None, max_length=32)
+    company: str | None = Field(default=None, max_length=200)
     status: CustomerStatus | None = None
 
 
 class CustomerRead(BaseReadSchema):
     """Customer read schema."""
 
+    customer_number: str
+    first_name: str
+    last_name: str
     email: EmailStr
-    full_name: str
-    phone_number: str | None
-    company_name: str | None
+    phone: str | None
+    company: str | None
     status: CustomerStatus
 
 

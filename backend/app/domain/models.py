@@ -15,7 +15,7 @@ class CustomerStatus(StrEnum):
 
     ACTIVE = "active"
     INACTIVE = "inactive"
-    SUSPENDED = "suspended"
+    BLOCKED = "blocked"
 
 
 class ProductStatus(StrEnum):
@@ -122,10 +122,17 @@ class Customer(UUIDPrimaryKeyMixin, CreatedAtMixin, UpdatedAtMixin, BaseSQLModel
 
     __tablename__ = "customers"
 
+    customer_number: str = Field(
+        sa_column=Column(String(32), nullable=False, unique=True, index=True)
+    )
+    first_name: str = Field(sa_column=Column(String(100), nullable=False, index=True))
+    last_name: str = Field(sa_column=Column(String(100), nullable=False, index=True))
     email: str = Field(sa_column=Column(String(320), nullable=False, unique=True, index=True))
-    full_name: str = Field(sa_column=Column(String(200), nullable=False, index=True))
-    phone_number: str | None = Field(default=None, sa_column=Column(String(32), nullable=True))
-    company_name: str | None = Field(default=None, sa_column=Column(String(200), nullable=True))
+    phone: str | None = Field(
+        default=None,
+        sa_column=Column(String(32), nullable=True, unique=True, index=True),
+    )
+    company: str | None = Field(default=None, sa_column=Column(String(200), nullable=True))
     status: CustomerStatus = Field(
         default=CustomerStatus.ACTIVE,
         sa_column=Column(
@@ -138,6 +145,11 @@ class Customer(UUIDPrimaryKeyMixin, CreatedAtMixin, UpdatedAtMixin, BaseSQLModel
     orders: list["Order"] = Relationship(back_populates="customer")
     tickets: list["SupportTicket"] = Relationship(back_populates="customer")
     conversations: list["Conversation"] = Relationship(back_populates="customer")
+
+    @property
+    def full_name(self) -> str:
+        """Return the customer's display name."""
+        return f"{self.first_name} {self.last_name}".strip()
 
 
 class Product(UUIDPrimaryKeyMixin, CreatedAtMixin, UpdatedAtMixin, BaseSQLModel, table=True):

@@ -17,6 +17,7 @@ from app.customers.service import (
     CustomerNotFoundError,
     CustomerService,
     DuplicateEmailError,
+    DuplicatePhoneError,
     InvalidPhoneError,
 )
 
@@ -38,7 +39,7 @@ async def create_customer(
         customer = await service.create_customer(payload)
         customer_data = service.format_customer_response(customer)
         return CustomerRead(**customer_data)
-    except DuplicateEmailError as exc:
+    except (DuplicateEmailError, DuplicatePhoneError) as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     except InvalidPhoneError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
@@ -58,6 +59,36 @@ async def list_customers(
         page_size=page_size,
         status=status_filter,
         company=company,
+    )
+    customer_reads = [CustomerRead(**service.format_customer_response(c)) for c in customers]
+    return CustomerListResponse(
+        items=customer_reads,
+        total=total,
+        page=page,
+        page_size=page_size,
+    )
+
+
+@router.get("/search", response_model=CustomerListResponse, summary="Search customers")
+async def search_customers(
+    service: Annotated[CustomerService, Depends(get_customer_service)],
+    first_name: str | None = None,
+    last_name: str | None = None,
+    email: str | None = None,
+    phone: str | None = None,
+    company: str | None = None,
+    page: Annotated[int, Query(ge=1)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=100)] = 50,
+) -> CustomerListResponse:
+    """Search customers by first name, last name, email, phone, or company."""
+    customers, total = await service.search_customers(
+        first_name=first_name,
+        last_name=last_name,
+        email=email,
+        phone=phone,
+        company=company,
+        page=page,
+        page_size=page_size,
     )
     customer_reads = [CustomerRead(**service.format_customer_response(c)) for c in customers]
     return CustomerListResponse(
@@ -95,6 +126,8 @@ async def update_customer(
         return CustomerRead(**customer_data)
     except CustomerNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except (DuplicateEmailError, DuplicatePhoneError) as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     except InvalidPhoneError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
@@ -109,29 +142,3 @@ async def delete_customer(
         await service.delete_customer(customer_id)
     except CustomerNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
-
-
-@router.get("/search/results", response_model=CustomerListResponse, summary="Search customers")
-async def search_customers(
-    service: Annotated[CustomerService, Depends(get_customer_service)],
-    name: str | None = None,
-    email: str | None = None,
-    phone: str | None = None,
-    page: Annotated[int, Query(ge=1)] = 1,
-    page_size: Annotated[int, Query(ge=1, le=100)] = 50,
-) -> CustomerListResponse:
-    """Search customers by name, email, or phone."""
-    customers, total = await service.search_customers(
-        name=name,
-        email=email,
-        phone=phone,
-        page=page,
-        page_size=page_size,
-    )
-    customer_reads = [CustomerRead(**service.format_customer_response(c)) for c in customers]
-    return CustomerListResponse(
-        items=customer_reads,
-        total=total,
-        page=page,
-        page_size=page_size,
-    )

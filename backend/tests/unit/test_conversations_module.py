@@ -28,7 +28,12 @@ async def seeded_ids(conversation_engine: AsyncEngine) -> dict[str, str]:
     """Seed a customer and support ticket."""
     session_factory = create_session_factory(conversation_engine)
     async with session_factory() as session:
-        customer = Customer(email="conversation@example.com", full_name="Conversation Customer")
+        customer = Customer(
+            customer_number="CUS-2026-000001",
+            first_name="Conversation",
+            last_name="Customer",
+            email="conversation@example.com",
+        )
         session.add(customer)
         await session.flush()
         ticket = SupportTicket(
