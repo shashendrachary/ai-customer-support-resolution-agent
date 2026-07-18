@@ -4,8 +4,10 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from app.auth import models as auth_models  # noqa: F401
 from app.core.config import Settings
 from app.db.database import create_database_engine, init_database
+from app.domain import models as domain_models  # noqa: F401
 
 
 def make_sqlite_settings(**overrides: Any) -> Settings:

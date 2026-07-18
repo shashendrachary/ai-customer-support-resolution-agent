@@ -33,7 +33,7 @@ async def on_shutdown() -> None:
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Manage application startup and shutdown lifecycle."""
-    await on_startup()
+    await on_startup(app.state.settings)
     yield
     await on_shutdown()
 

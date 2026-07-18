@@ -33,6 +33,10 @@ def configure_openapi(app: FastAPI, settings: Settings) -> None:
                     "description": "JWT authentication and authorization foundation.",
                 },
                 {
+                    "name": "customers",
+                    "description": "Customer record management endpoints.",
+                },
+                {
                     "name": "conversations",
                     "description": "Conversation and message management endpoints.",
                 },
