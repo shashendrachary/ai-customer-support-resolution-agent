@@ -19,6 +19,9 @@ def test_versioned_routers_are_registered() -> None:
     assert "/health" in paths
     assert "/api/v1/health" in paths
     assert "/api/v1/auth/register" in paths
+    assert "/api/v1/agents" in paths
+    assert "/api/v1/customers" in paths
+    assert "/api/v1/tickets/{ticket_id}/assign" in paths
     assert "/api/v1/conversations" in paths
     assert "/api/v1/articles" in paths
 

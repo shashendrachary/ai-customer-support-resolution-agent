@@ -6,11 +6,13 @@ from app.auth.router import router as auth_router
 from app.conversations.router import router as conversations_router
 from app.customers.router import router as customers_router
 from app.knowledge_base.router import router as knowledge_base_router
+from app.tickets.router import router as tickets_router
 
 api_router = APIRouter()
 api_router.include_router(health_router)
 api_router.include_router(auth_router)
 api_router.include_router(agents_router)
 api_router.include_router(customers_router)
+api_router.include_router(tickets_router)
 api_router.include_router(conversations_router)
 api_router.include_router(knowledge_base_router)

@@ -1,12 +1,16 @@
 """Support agent SQLModel models."""
 
 from enum import StrEnum
+from typing import TYPE_CHECKING
 
 from sqlalchemy import Column, Enum, Integer, String
-from sqlmodel import Field
+from sqlmodel import Field, Relationship
 
 from app.db.base import BaseSQLModel
 from app.db.mixins import CreatedAtMixin, UpdatedAtMixin, UUIDPrimaryKeyMixin
+
+if TYPE_CHECKING:
+    from app.domain.models import SupportTicket
 
 
 class AgentRole(StrEnum):
@@ -52,3 +56,5 @@ class SupportAgent(UUIDPrimaryKeyMixin, CreatedAtMixin, UpdatedAtMixin, BaseSQLM
         default=5,
         sa_column=Column(Integer, nullable=False),
     )
+
+    tickets: list["SupportTicket"] = Relationship(back_populates="assigned_agent")

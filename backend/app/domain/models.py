@@ -1,6 +1,7 @@
 from datetime import datetime
 from decimal import Decimal
 from enum import StrEnum
+from typing import TYPE_CHECKING
 from uuid import UUID
 
 from sqlalchemy import JSON, Column, Enum, Numeric, String, Text
@@ -8,6 +9,9 @@ from sqlmodel import Field, Relationship
 
 from app.db.base import BaseSQLModel
 from app.db.mixins import CreatedAtMixin, UpdatedAtMixin, UUIDPrimaryKeyMixin, utc_now
+
+if TYPE_CHECKING:
+    from app.agents.models import SupportAgent
 
 
 class CustomerStatus(StrEnum):
@@ -52,15 +56,16 @@ class TicketPriority(StrEnum):
     LOW = "low"
     MEDIUM = "medium"
     HIGH = "high"
-    URGENT = "urgent"
+    CRITICAL = "critical"
 
 
 class TicketStatus(StrEnum):
     """Support ticket status."""
 
     OPEN = "open"
+    ASSIGNED = "assigned"
     IN_PROGRESS = "in_progress"
-    WAITING_ON_CUSTOMER = "waiting_on_customer"
+    WAITING_CUSTOMER = "waiting_customer"
     RESOLVED = "resolved"
     CLOSED = "closed"
 
@@ -259,8 +264,16 @@ class SupportTicket(UUIDPrimaryKeyMixin, CreatedAtMixin, UpdatedAtMixin, BaseSQL
     )
     customer_id: UUID = Field(foreign_key="customers.id", nullable=False, index=True)
     assigned_user_id: UUID | None = Field(default=None, foreign_key="users.id", index=True)
+    assigned_agent_id: UUID | None = Field(
+        default=None,
+        foreign_key="support_agents.id",
+        index=True,
+    )
+    resolved_at: datetime | None = Field(default=None, nullable=True)
+    closed_at: datetime | None = Field(default=None, nullable=True)
 
     customer: Customer = Relationship(back_populates="tickets")
+    assigned_agent: "SupportAgent" = Relationship(back_populates="tickets")
     conversations: list["Conversation"] = Relationship(back_populates="ticket")
     attachments: list["Attachment"] = Relationship(back_populates="ticket")
 

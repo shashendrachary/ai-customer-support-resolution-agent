@@ -187,6 +187,7 @@ class SupportTicketCreate(BaseModel):
     category: TicketCategory = TicketCategory.GENERAL
     customer_id: UUID
     assigned_user_id: UUID | None = None
+    assigned_agent_id: UUID | None = None
 
 
 class SupportTicketUpdate(BaseModel):
@@ -198,6 +199,7 @@ class SupportTicketUpdate(BaseModel):
     status: TicketStatus | None = None
     category: TicketCategory | None = None
     assigned_user_id: UUID | None = None
+    assigned_agent_id: UUID | None = None
 
 
 class SupportTicketRead(BaseReadSchema):
@@ -211,6 +213,9 @@ class SupportTicketRead(BaseReadSchema):
     category: TicketCategory
     customer_id: UUID
     assigned_user_id: UUID | None
+    assigned_agent_id: UUID | None
+    resolved_at: datetime | None
+    closed_at: datetime | None
 
 
 class ConversationCreate(BaseModel):
