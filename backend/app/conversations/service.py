@@ -36,6 +36,28 @@ class ConversationService:
         await self.session.refresh(conversation)
         return conversation
 
+    async def get_or_create_conversation(
+        self,
+        *,
+        conversation_id: UUID,
+        ticket_id: UUID,
+        customer_id: UUID,
+    ) -> Conversation:
+        """Return an existing conversation or create a new one for the AI workflow."""
+        conversation = await self.repository.get_conversation(conversation_id)
+        if conversation is not None:
+            return conversation
+
+        await self._validate_ticket_exists(ticket_id)
+        conversation = await self.repository.create_conversation_with_id(
+            conversation_id=conversation_id,
+            ticket_id=ticket_id,
+            customer_id=customer_id,
+        )
+        await self.session.commit()
+        await self.session.refresh(conversation)
+        return conversation
+
     async def get_conversation(self, conversation_id: UUID) -> Conversation:
         """Return a conversation or raise a not found error."""
         conversation = await self.repository.get_conversation(conversation_id)
@@ -90,6 +112,11 @@ class ConversationService:
             search=search,
         )
         return list(messages), total
+
+    async def get_recent_messages(self, conversation_id: UUID, *, limit: int = 10) -> list[Message]:
+        """Return the latest messages for a conversation in chronological order."""
+        await self.get_conversation(conversation_id)
+        return await self.repository.get_recent_messages(conversation_id, limit=limit)
 
     async def delete_message(self, message_id: UUID) -> None:
         """Delete a message."""

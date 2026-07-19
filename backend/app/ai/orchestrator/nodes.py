@@ -24,7 +24,6 @@ async def load_context(state: WorkflowState) -> WorkflowState:
     without changing the graph topology.
     """
     _record_transition(state, "load_context")
-    state["conversation_history"] = []
     now = utc_now()
     state["customer_context"] = {
         "source": "placeholder_customer_context",
@@ -91,6 +90,10 @@ async def prepare_ai_context(state: WorkflowState) -> WorkflowState:
         "conversation_history_count": len(state["conversation_history"]),
         "retrieved_document_count": len(state["retrieved_documents"]),
         "selected_tool_count": len(state["selected_tools"]),
+        "conversation_history": [
+            {"sender": item["sender"], "content": item["content"]}
+            for item in state["conversation_history"]
+        ],
     }
     state["timestamps"]["ai_context_prepared_at"] = utc_now()
     return state

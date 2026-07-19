@@ -34,6 +34,7 @@ class AIProcessResponse(BaseModel):
     processing_time: float
     workflow_path: list[str]
     tools_used: list[str]
+    conversation_id: UUID
     error: str | None = None
 
     @property

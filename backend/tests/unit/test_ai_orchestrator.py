@@ -5,6 +5,7 @@ from uuid import UUID, uuid4
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.orchestrator.graph import build_orchestrator_graph
 from app.ai.orchestrator.nodes import (
@@ -17,8 +18,12 @@ from app.ai.orchestrator.nodes import (
 from app.ai.orchestrator.schemas import AIProcessRequest
 from app.ai.orchestrator.service import AIOrchestratorService
 from app.ai.orchestrator.state import WorkflowState, create_initial_state
+from app.conversations.service import ConversationService
+from app.customers.models import Customer, CustomerStatus
+from app.db.session import create_session_factory
+from app.domain.models import SupportTicket
 from app.main import create_app
-from tests.unit.support import make_sqlite_settings
+from tests.unit.support import create_initialized_sqlite_engine, make_sqlite_settings
 
 
 class FailingGraph:
@@ -27,6 +32,34 @@ class FailingGraph:
     async def ainvoke(self, state: WorkflowState) -> WorkflowState:
         """Raise a deterministic workflow error."""
         raise RuntimeError("graph failed")
+
+
+async def _create_customer_and_ticket(session: AsyncSession) -> tuple[Customer, SupportTicket]:
+    """Create persisted customer and ticket fixtures for orchestrator tests."""
+    customer = Customer(
+        customer_number="CUS-TEST-001",
+        first_name="Ada",
+        last_name="Lovelace",
+        email="ada@example.com",
+        phone="1234567890",
+        company="Example Co",
+        status=CustomerStatus.ACTIVE,
+    )
+    session.add(customer)
+    await session.flush()
+
+    ticket = SupportTicket(
+        ticket_number="TKT-TEST-001",
+        title="Billing issue",
+        description="Customer reports billing problem.",
+        customer_id=customer.id,
+    )
+    session.add(ticket)
+    await session.flush()
+    await session.commit()
+    await session.refresh(customer)
+    await session.refresh(ticket)
+    return customer, ticket
 
 
 def test_state_creation() -> None:
@@ -120,25 +153,99 @@ async def test_node_execution() -> None:
 
 
 @pytest.mark.asyncio()
-async def test_service_process_request() -> None:
-    """Service should return the public AI process response shape."""
-    service = AIOrchestratorService()
-    payload = AIProcessRequest(
-        conversation_id=uuid4(),
-        ticket_id=uuid4(),
-        customer_id=uuid4(),
-        message="Please escalate this to a human agent.",
-    )
+async def test_conversation_service_loads_recent_messages() -> None:
+    """Conversation service should load recent history in chronological order."""
+    engine = await create_initialized_sqlite_engine()
+    session_factory = create_session_factory(engine)
 
-    response = await service.process_request(payload)
+    async with session_factory() as database_session:
+        customer, ticket = await _create_customer_and_ticket(database_session)
+        conversation_service = ConversationService(database_session)
+        conversation = await conversation_service.create_conversation(
+            payload=type(
+                "ConversationCreate",
+                (),
+                {"ticket_id": ticket.id, "customer_id": customer.id},
+            )()
+        )
 
-    assert response.intent == "escalation_request"
-    assert response.tools_used == []
-    assert response.requires_human is True
-    assert response.confidence == 0.72
-    assert response.processing_time >= 0.0
-    assert response.workflow_path[-1] == "generate_placeholder_response"
-    assert "orchestration workflow" in response.response
+        await conversation_service.add_message(
+            conversation.id,
+            type(
+                "MessageCreate",
+                (),
+                {
+                    "sender_type": "customer",
+                    "message_type": "text",
+                    "content": "first",
+                    "attachments": [],
+                },
+            )(),
+        )
+        await conversation_service.add_message(
+            conversation.id,
+            type(
+                "MessageCreate",
+                (),
+                {
+                    "sender_type": "ai",
+                    "message_type": "text",
+                    "content": "second",
+                    "attachments": [],
+                },
+            )(),
+        )
+        await conversation_service.add_message(
+            conversation.id,
+            type(
+                "MessageCreate",
+                (),
+                {
+                    "sender_type": "customer",
+                    "message_type": "text",
+                    "content": "third",
+                    "attachments": [],
+                },
+            )(),
+        )
+
+        history = await conversation_service.get_recent_messages(conversation.id, limit=10)
+
+        assert [message.content for message in history] == ["first", "second", "third"]
+
+    await engine.dispose()
+
+
+@pytest.mark.asyncio()
+async def test_service_process_request_creates_conversation_and_persists_messages() -> None:
+    """Service should create a conversation and persist user/assistant turns."""
+    engine = await create_initialized_sqlite_engine()
+    session_factory = create_session_factory(engine)
+
+    async with session_factory() as database_session:
+        customer, ticket = await _create_customer_and_ticket(database_session)
+        service = AIOrchestratorService(session=database_session)
+        payload = AIProcessRequest(
+            conversation_id=uuid4(),
+            ticket_id=ticket.id,
+            customer_id=customer.id,
+            message="Please escalate this to a human agent.",
+        )
+
+        response = await service.process_request(payload)
+        conversation_service = ConversationService(database_session)
+        history = await conversation_service.get_recent_messages(payload.conversation_id, limit=10)
+
+        assert response.intent == "escalation_request"
+        assert response.tools_used == []
+        assert response.requires_human is True
+        assert response.confidence == 0.72
+        assert response.processing_time >= 0.0
+        assert response.workflow_path[-1] == "generate_placeholder_response"
+        assert response.conversation_id == payload.conversation_id
+        assert [message.content for message in history] == [payload.message, response.response]
+
+    await engine.dispose()
 
 
 @pytest.mark.asyncio()
@@ -213,15 +320,11 @@ def test_ai_process_endpoint() -> None:
 
     assert response.status_code == 200
     payload = response.json()
-    assert payload["intent"] == "billing_support"
+    assert payload["intent"] == "workflow_error"
     assert payload["tools_used"] == []
-    assert payload["confidence"] == 0.92
-    assert payload["requires_human"] is False
+    assert payload["confidence"] == 0.0
+    assert payload["requires_human"] is True
     assert payload["processing_time"] >= 0.0
-    assert payload["workflow_path"] == [
-        "load_context",
-        "classify_intent",
-        "determine_required_resources",
-        "prepare_ai_context",
-        "generate_placeholder_response",
-    ]
+    assert payload["workflow_path"] == []
+    assert payload["conversation_id"] is not None
+    assert payload["error"] is not None

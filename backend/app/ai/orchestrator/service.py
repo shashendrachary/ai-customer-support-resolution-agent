@@ -2,12 +2,20 @@
 
 from time import perf_counter
 from typing import Any, cast
+from uuid import UUID
+
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.orchestrator.config import DEFAULT_AI_ORCHESTRATOR_CONFIG
 from app.ai.orchestrator.graph import build_orchestrator_graph
 from app.ai.orchestrator.schemas import AIProcessRequest, AIProcessResponse
 from app.ai.orchestrator.state import WorkflowState, create_initial_state
+from app.conversations.models import MessageType, SenderType
+from app.conversations.schemas import MessageCreate
+from app.conversations.service import ConversationService
 from app.core.logging import get_logger
+from app.customers.service import CustomerNotFoundError, CustomerService
 
 logger = get_logger(__name__)
 
@@ -15,9 +23,16 @@ logger = get_logger(__name__)
 class AIOrchestratorService:
     """Service facade for AI workflow orchestration."""
 
-    def __init__(self, graph: Any | None = None) -> None:
+    def __init__(
+        self,
+        graph: Any | None = None,
+        session: AsyncSession | None = None,
+    ) -> None:
         """Initialize the orchestrator service."""
         self._graph = graph or self.initialize_graph()
+        self.session = session
+        self._conversation_service = ConversationService(session) if session is not None else None
+        self._customer_service = CustomerService(session) if session is not None else None
 
     def initialize_graph(self) -> Any:
         """Initialize and return the compiled LangGraph workflow."""
@@ -38,7 +53,14 @@ class AIOrchestratorService:
         )
 
         try:
+            if self.session is not None and self._conversation_service is not None:
+                await self._prepare_conversation_context(initial_state)
+
             final_state = await self.execute(initial_state)
+
+            if self.session is not None and self._conversation_service is not None:
+                await self._persist_conversation_turns(initial_state, final_state)
+
             processing_time = round(perf_counter() - started_at, 6)
             logger.info(
                 "ai_orchestrator_request_processed",
@@ -47,6 +69,34 @@ class AIOrchestratorService:
                 processing_time=processing_time,
             )
             return self._to_response(final_state, processing_time=processing_time)
+        except ValueError as exc:
+            processing_time = round(perf_counter() - started_at, 6)
+            logger.error(
+                "ai_orchestrator_request_failed",
+                request_id=str(initial_state["request_id"]),
+                processing_time=processing_time,
+                error=str(exc),
+                exc_info=True,
+            )
+            return self._failure_response(
+                state=initial_state,
+                processing_time=processing_time,
+                error=str(exc),
+            )
+        except SQLAlchemyError as exc:
+            processing_time = round(perf_counter() - started_at, 6)
+            logger.error(
+                "ai_orchestrator_database_error",
+                request_id=str(initial_state["request_id"]),
+                processing_time=processing_time,
+                error=str(exc),
+                exc_info=True,
+            )
+            return self._failure_response(
+                state=initial_state,
+                processing_time=processing_time,
+                error=f"database_error: {exc}",
+            )
         except Exception as exc:
             processing_time = round(perf_counter() - started_at, 6)
             logger.error(
@@ -104,6 +154,68 @@ class AIOrchestratorService:
         if not state["user_message"].strip():
             raise ValueError("Workflow state user_message must not be blank.")
 
+    async def _prepare_conversation_context(self, state: WorkflowState) -> None:
+        """Load recent conversation history for the current conversation."""
+        if self._conversation_service is None:
+            return
+
+        await self._validate_customer_exists(state["customer_id"])
+        conversation = await self._conversation_service.get_or_create_conversation(
+            conversation_id=state["conversation_id"],
+            ticket_id=state["ticket_id"],
+            customer_id=state["customer_id"],
+        )
+        messages = await self._conversation_service.get_recent_messages(conversation.id, limit=10)
+        state["conversation_history"] = [
+            {
+                "sender": self._message_sender(message.sender_type),
+                "content": message.content,
+                "created_at": message.created_at,
+            }
+            for message in messages
+        ]
+        state["metadata"]["conversation_id"] = str(conversation.id)
+
+    async def _validate_customer_exists(self, customer_id: UUID) -> None:
+        """Ensure the customer referenced by the workflow exists."""
+        if self._customer_service is None:
+            return
+        try:
+            await self._customer_service.get_customer(customer_id)
+        except CustomerNotFoundError as exc:
+            raise ValueError("Customer not found.") from exc
+
+    async def _persist_conversation_turns(
+        self,
+        initial_state: WorkflowState,
+        final_state: WorkflowState,
+    ) -> None:
+        """Persist the user's message and the assistant response for this workflow."""
+        if self._conversation_service is None or self.session is None:
+            return
+
+        conversation = await self._conversation_service.get_or_create_conversation(
+            conversation_id=initial_state["conversation_id"],
+            ticket_id=initial_state["ticket_id"],
+            customer_id=initial_state["customer_id"],
+        )
+        await self._conversation_service.add_message(
+            conversation.id,
+            MessageCreate(
+                sender_type=SenderType.CUSTOMER,
+                message_type=MessageType.TEXT,
+                content=initial_state["user_message"],
+            ),
+        )
+        await self._conversation_service.add_message(
+            conversation.id,
+            MessageCreate(
+                sender_type=SenderType.AI,
+                message_type=MessageType.TEXT,
+                content=final_state["ai_response"] or "",
+            ),
+        )
+
     def _to_response(
         self,
         state: WorkflowState,
@@ -119,6 +231,7 @@ class AIOrchestratorService:
             processing_time=processing_time,
             workflow_path=state["workflow_path"],
             tools_used=state["selected_tools"],
+            conversation_id=state["conversation_id"],
             error=state.get("error"),
         )
 
@@ -139,5 +252,14 @@ class AIOrchestratorService:
             processing_time=processing_time,
             workflow_path=state.get("workflow_path", []),
             tools_used=state.get("selected_tools", []),
+            conversation_id=state["conversation_id"],
             error=error,
         )
+
+    def _message_sender(self, sender_type: Any) -> str:
+        """Map persisted sender types into the workflow history payload."""
+        if sender_type == SenderType.AI:
+            return "assistant"
+        if sender_type == SenderType.SYSTEM:
+            return "system"
+        return "user"

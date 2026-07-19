@@ -12,6 +12,7 @@ from app.core.logging import configure_logging, get_logger
 from app.core.openapi import configure_openapi
 from app.exceptions.handlers import register_exception_handlers
 from app.middleware.request_id import RequestIdMiddleware
+from app.db.session import configure_session_factory
 
 logger = get_logger(__name__)
 
@@ -52,6 +53,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
 
     app.state.settings = app_settings
+    configure_session_factory(app_settings)
 
     app.add_middleware(GZipMiddleware, minimum_size=app_settings.gzip_minimum_size)
     app.add_middleware(

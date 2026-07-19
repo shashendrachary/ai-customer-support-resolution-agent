@@ -20,7 +20,23 @@ class ConversationRepository:
 
     async def create_conversation(self, payload: ConversationCreate) -> Conversation:
         """Create a conversation."""
-        conversation = Conversation(ticket_id=payload.ticket_id, customer_id=payload.customer_id)
+        return await self.create_conversation_with_id(
+            conversation_id=None,
+            ticket_id=payload.ticket_id,
+            customer_id=payload.customer_id,
+        )
+
+    async def create_conversation_with_id(
+        self,
+        *,
+        conversation_id: UUID | None,
+        ticket_id: UUID,
+        customer_id: UUID,
+    ) -> Conversation:
+        """Create a conversation with an explicit identifier when provided."""
+        conversation = Conversation(ticket_id=ticket_id, customer_id=customer_id)
+        if conversation_id is not None:
+            conversation.id = conversation_id
         self.session.add(conversation)
         await self.session.flush()
         await self.session.refresh(conversation)
@@ -61,9 +77,7 @@ class ConversationRepository:
 
         started_at_column = cast(ColumnElement[Any], Conversation.started_at)
         statement = (
-            statement.order_by(started_at_column.desc())
-            .offset(offset)
-            .limit(safe_page_size)
+            statement.order_by(started_at_column.desc()).offset(offset).limit(safe_page_size)
         )
 
         result = await self.session.execute(statement)
@@ -116,6 +130,24 @@ class ConversationRepository:
         result = await self.session.execute(statement)
         total_result = await self.session.execute(count_statement)
         return result.scalars().all(), int(total_result.scalar_one())
+
+    async def get_recent_messages(
+        self,
+        conversation_id: UUID,
+        *,
+        limit: int = 10,
+    ) -> list[Message]:
+        """Return the most recent messages for a conversation in chronological order."""
+        statement = (
+            select(Message)
+            .where(Message.conversation_id == conversation_id)
+            .order_by(cast(ColumnElement[Any], Message.created_at).asc())
+        )
+        result = await self.session.execute(statement)
+        messages = list(result.scalars().all())
+        if limit <= 0:
+            return []
+        return messages[-limit:] if len(messages) > limit else messages
 
     async def delete_message(self, message_id: UUID) -> None:
         """Delete a message."""
