@@ -56,6 +56,10 @@ def configure_openapi(app: FastAPI, settings: Settings) -> None:
                     "name": "search",
                     "description": "Unified keyword search across support resources.",
                 },
+                {
+                    "name": "notifications",
+                    "description": "Notification creation, read state, listing, and counts.",
+                },
             ],
         )
         openapi_schema["info"]["x-service-name"] = "support-resolution-backend"
