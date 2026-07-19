@@ -4,7 +4,7 @@ from collections.abc import AsyncIterator
 from decimal import Decimal
 from typing import Any, cast
 
-import pytest
+import pytest_asyncio
 from fastapi.testclient import TestClient
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
@@ -27,7 +27,7 @@ from app.main import create_app
 from tests.unit.support import create_initialized_sqlite_engine, make_sqlite_settings
 
 
-@pytest.fixture()
+@pytest_asyncio.fixture()
 async def search_engine() -> AsyncIterator[AsyncEngine]:
     """Create an isolated database for unified search tests."""
     engine = await create_initialized_sqlite_engine()
@@ -38,7 +38,7 @@ async def search_engine() -> AsyncIterator[AsyncEngine]:
         await dispose_database(engine)
 
 
-@pytest.fixture()
+@pytest_asyncio.fixture()
 async def client(search_engine: AsyncEngine) -> AsyncIterator[TestClient]:
     """Create a test client with seeded searchable resources."""
     session_factory = async_sessionmaker(search_engine, expire_on_commit=False)

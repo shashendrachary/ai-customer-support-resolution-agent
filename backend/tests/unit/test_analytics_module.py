@@ -4,7 +4,7 @@ from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
-import pytest
+import pytest_asyncio
 from fastapi.testclient import TestClient
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
@@ -35,7 +35,7 @@ from app.notifications.models import (
 from tests.unit.support import create_initialized_sqlite_engine, make_sqlite_settings
 
 
-@pytest.fixture()
+@pytest_asyncio.fixture()
 async def analytics_engine() -> AsyncIterator[AsyncEngine]:
     """Create an isolated database for analytics tests."""
     engine = await create_initialized_sqlite_engine()
@@ -46,7 +46,7 @@ async def analytics_engine() -> AsyncIterator[AsyncEngine]:
         await dispose_database(engine)
 
 
-@pytest.fixture()
+@pytest_asyncio.fixture()
 async def client(analytics_engine: AsyncEngine) -> AsyncIterator[TestClient]:
     """Create a test client with seeded analytics data."""
     session_factory = async_sessionmaker(analytics_engine, expire_on_commit=False)

@@ -4,6 +4,7 @@ from collections.abc import AsyncIterator
 from uuid import UUID
 
 import pytest
+import pytest_asyncio
 from fastapi.testclient import TestClient
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
@@ -25,7 +26,7 @@ from app.tickets.service import (
 from tests.unit.support import create_initialized_sqlite_engine, make_sqlite_settings
 
 
-@pytest.fixture()
+@pytest_asyncio.fixture()
 async def ticket_engine() -> AsyncIterator[AsyncEngine]:
     """Create an isolated database for ticket workflow tests."""
     engine = await create_initialized_sqlite_engine()
@@ -36,7 +37,7 @@ async def ticket_engine() -> AsyncIterator[AsyncEngine]:
         await dispose_database(engine)
 
 
-@pytest.fixture()
+@pytest_asyncio.fixture()
 async def seeded_ticket_ids(ticket_engine: AsyncEngine) -> dict[str, str]:
     """Seed a customer, agent, and support ticket."""
     session_factory = create_session_factory(ticket_engine)
@@ -76,7 +77,7 @@ async def seeded_ticket_ids(ticket_engine: AsyncEngine) -> dict[str, str]:
         }
 
 
-@pytest.fixture()
+@pytest_asyncio.fixture()
 async def client(ticket_engine: AsyncEngine) -> AsyncIterator[TestClient]:
     """Create a test client with an isolated database dependency."""
     session_factory = async_sessionmaker(ticket_engine, expire_on_commit=False)

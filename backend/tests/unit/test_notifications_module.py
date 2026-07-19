@@ -5,6 +5,7 @@ from typing import Any, cast
 from uuid import UUID, uuid4
 
 import pytest
+import pytest_asyncio
 from fastapi.testclient import TestClient
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
@@ -23,7 +24,7 @@ from app.notifications.service import (
 from tests.unit.support import create_initialized_sqlite_engine, make_sqlite_settings
 
 
-@pytest.fixture()
+@pytest_asyncio.fixture()
 async def notification_engine() -> AsyncIterator[AsyncEngine]:
     """Create an isolated database for notification tests."""
     engine = await create_initialized_sqlite_engine()
@@ -34,7 +35,7 @@ async def notification_engine() -> AsyncIterator[AsyncEngine]:
         await dispose_database(engine)
 
 
-@pytest.fixture()
+@pytest_asyncio.fixture()
 async def notification_session(
     notification_engine: AsyncEngine,
 ) -> AsyncIterator[AsyncSession]:
@@ -44,7 +45,7 @@ async def notification_session(
         yield session
 
 
-@pytest.fixture()
+@pytest_asyncio.fixture()
 async def client(notification_engine: AsyncEngine) -> AsyncIterator[TestClient]:
     """Create a test client with an isolated database dependency."""
     session_factory = async_sessionmaker(notification_engine, expire_on_commit=False)

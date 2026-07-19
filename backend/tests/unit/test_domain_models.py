@@ -2,6 +2,7 @@ from collections.abc import AsyncIterator
 from decimal import Decimal
 
 import pytest
+import pytest_asyncio
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.auth.models import User  # noqa: F401
@@ -43,7 +44,7 @@ from app.domain.repositories import (
 from tests.unit.support import create_initialized_sqlite_engine
 
 
-@pytest.fixture()
+@pytest_asyncio.fixture()
 async def domain_engine() -> AsyncIterator[AsyncEngine]:
     """Create an isolated async database engine for domain model tests."""
     engine = await create_initialized_sqlite_engine()

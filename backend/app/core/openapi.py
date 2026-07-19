@@ -33,6 +33,10 @@ def configure_openapi(app: FastAPI, settings: Settings) -> None:
                     "description": "JWT authentication and authorization foundation.",
                 },
                 {
+                    "name": "ai",
+                    "description": "AI orchestration workflow endpoints powered by LangGraph.",
+                },
+                {
                     "name": "analytics",
                     "description": "Read-only operational analytics and reporting endpoints.",
                 },

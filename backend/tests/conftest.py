@@ -2,7 +2,7 @@
 
 from collections.abc import AsyncIterator
 
-import pytest
+import pytest_asyncio
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.database import dispose_database
@@ -10,7 +10,7 @@ from app.db.session import create_session_factory
 from tests.unit.support import create_initialized_sqlite_engine
 
 
-@pytest.fixture()
+@pytest_asyncio.fixture()
 async def session() -> AsyncIterator[AsyncSession]:
     """Create an isolated async database session for repository/service tests."""
     engine = await create_initialized_sqlite_engine()

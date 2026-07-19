@@ -1,6 +1,6 @@
 from collections.abc import AsyncIterator
 
-import pytest
+import pytest_asyncio
 from fastapi.testclient import TestClient
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
@@ -12,7 +12,7 @@ from app.main import create_app
 from tests.unit.support import create_initialized_sqlite_engine, make_sqlite_settings
 
 
-@pytest.fixture()
+@pytest_asyncio.fixture()
 async def conversation_engine() -> AsyncIterator[AsyncEngine]:
     """Create an isolated database for conversation tests."""
     engine = await create_initialized_sqlite_engine()
@@ -23,7 +23,7 @@ async def conversation_engine() -> AsyncIterator[AsyncEngine]:
         await dispose_database(engine)
 
 
-@pytest.fixture()
+@pytest_asyncio.fixture()
 async def seeded_ids(conversation_engine: AsyncEngine) -> dict[str, str]:
     """Seed a customer and support ticket."""
     session_factory = create_session_factory(conversation_engine)
@@ -47,7 +47,7 @@ async def seeded_ids(conversation_engine: AsyncEngine) -> dict[str, str]:
         return {"customer_id": str(customer.id), "ticket_id": str(ticket.id)}
 
 
-@pytest.fixture()
+@pytest_asyncio.fixture()
 async def client(
     conversation_engine: AsyncEngine,
 ) -> AsyncIterator[TestClient]:

@@ -2,6 +2,7 @@ from collections.abc import AsyncIterator
 from uuid import UUID
 
 import pytest
+import pytest_asyncio
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 from sqlmodel import Field
 
@@ -28,7 +29,7 @@ class RepositoryTestEntity(
     name: str = Field(index=True)
 
 
-@pytest.fixture()
+@pytest_asyncio.fixture()
 async def test_engine() -> AsyncIterator[AsyncEngine]:
     """Create an isolated async database engine for unit tests."""
     engine = await create_initialized_sqlite_engine()

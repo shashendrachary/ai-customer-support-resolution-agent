@@ -1,7 +1,7 @@
 from collections.abc import AsyncIterator
 from typing import Any, cast
 
-import pytest
+import pytest_asyncio
 from fastapi.testclient import TestClient
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
@@ -12,7 +12,7 @@ from app.main import create_app
 from tests.unit.support import create_initialized_sqlite_engine, make_sqlite_settings
 
 
-@pytest.fixture()
+@pytest_asyncio.fixture()
 async def knowledge_engine() -> AsyncIterator[AsyncEngine]:
     """Create an isolated database for knowledge-base tests."""
     engine = await create_initialized_sqlite_engine()
@@ -23,7 +23,7 @@ async def knowledge_engine() -> AsyncIterator[AsyncEngine]:
         await dispose_database(engine)
 
 
-@pytest.fixture()
+@pytest_asyncio.fixture()
 async def client(knowledge_engine: AsyncEngine) -> AsyncIterator[TestClient]:
     """Create a test client with database dependency override."""
     session_factory = async_sessionmaker(knowledge_engine, expire_on_commit=False)
