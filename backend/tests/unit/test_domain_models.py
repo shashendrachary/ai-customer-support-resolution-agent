@@ -9,7 +9,6 @@ from app.db.database import dispose_database
 from app.db.session import create_session_factory
 from app.domain.models import (
     Attachment,
-    AttachmentOwnerType,
     Conversation,
     Customer,
     CustomerStatus,
@@ -144,12 +143,13 @@ async def test_domain_models_persist_with_relationship_keys(domain_engine: Async
         )
         attachment = await attachments.create(
             Attachment(
-                owner_type=AttachmentOwnerType.MESSAGE,
-                message_id=message.id,
+                conversation_id=conversation.id,
                 file_name="screenshot.png",
-                content_type="image/png",
-                storage_url="s3://bucket/screenshot.png",
-                size_bytes=128,
+                original_name="screenshot.png",
+                mime_type="image/png",
+                storage_path="storage/attachments/screenshot.png",
+                file_size=128,
+                uploaded_by="customer",
             )
         )
         await session.commit()
@@ -162,7 +162,7 @@ async def test_domain_models_persist_with_relationship_keys(domain_engine: Async
         assert conversation.customer_id == customer.id
         assert message.conversation_id == conversation.id
         assert article.tags == ["support", "setup"]
-        assert attachment.message_id == message.id
+        assert attachment.conversation_id == conversation.id
 
 
 def test_domain_model_tables_are_named() -> None:

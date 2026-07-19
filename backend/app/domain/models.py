@@ -114,14 +114,6 @@ class KnowledgeArticleStatus(StrEnum):
     ARCHIVED = "archived"
 
 
-class AttachmentOwnerType(StrEnum):
-    """Attachment owner type."""
-
-    TICKET = "ticket"
-    MESSAGE = "message"
-    KNOWLEDGE_ARTICLE = "knowledge_article"
-
-
 class Customer(UUIDPrimaryKeyMixin, CreatedAtMixin, UpdatedAtMixin, BaseSQLModel, table=True):
     """Customer domain entity."""
 
@@ -299,6 +291,7 @@ class Conversation(UUIDPrimaryKeyMixin, CreatedAtMixin, UpdatedAtMixin, BaseSQLM
     ticket: SupportTicket = Relationship(back_populates="conversations")
     customer: Customer = Relationship(back_populates="conversations")
     messages: list["Message"] = Relationship(back_populates="conversation")
+    attachments: list["Attachment"] = Relationship(back_populates="conversation")
 
 
 class Message(UUIDPrimaryKeyMixin, UpdatedAtMixin, BaseSQLModel, table=True):
@@ -322,7 +315,6 @@ class Message(UUIDPrimaryKeyMixin, UpdatedAtMixin, BaseSQLModel, table=True):
     created_at: datetime = Field(default_factory=utc_now, nullable=False, index=True)
 
     conversation: Conversation = Relationship(back_populates="messages")
-    attachment_records: list["Attachment"] = Relationship(back_populates="message")
 
 
 class KnowledgeArticle(
@@ -357,26 +349,28 @@ class KnowledgeArticle(
     attachments: list["Attachment"] = Relationship(back_populates="knowledge_article")
 
 
-class Attachment(UUIDPrimaryKeyMixin, CreatedAtMixin, UpdatedAtMixin, BaseSQLModel, table=True):
+class Attachment(UUIDPrimaryKeyMixin, CreatedAtMixin, BaseSQLModel, table=True):
     """File attachment associated with supported domain entities."""
 
     __tablename__ = "attachments"
 
-    owner_type: AttachmentOwnerType = Field(
-        sa_column=Column(Enum(AttachmentOwnerType, name="attachment_owner_type"), nullable=False),
+    file_name: str = Field(sa_column=Column(String(255), nullable=False, index=True))
+    original_name: str = Field(sa_column=Column(String(255), nullable=False, index=True))
+    mime_type: str = Field(sa_column=Column(String(120), nullable=False, index=True))
+    file_size: int = Field(default=0, nullable=False)
+    storage_path: str = Field(sa_column=Column(String(2048), nullable=False))
+    uploaded_by: str | None = Field(
+        default=None,
+        sa_column=Column(String(120), nullable=True, index=True),
     )
     ticket_id: UUID | None = Field(default=None, foreign_key="support_tickets.id", index=True)
-    message_id: UUID | None = Field(default=None, foreign_key="messages.id", index=True)
+    conversation_id: UUID | None = Field(default=None, foreign_key="conversations.id", index=True)
     knowledge_article_id: UUID | None = Field(
         default=None,
         foreign_key="knowledge_articles.id",
         index=True,
     )
-    file_name: str = Field(sa_column=Column(String(255), nullable=False))
-    content_type: str = Field(sa_column=Column(String(120), nullable=False))
-    storage_url: str = Field(sa_column=Column(String(2048), nullable=False))
-    size_bytes: int = Field(default=0, nullable=False)
 
     ticket: SupportTicket | None = Relationship(back_populates="attachments")
-    message: Message | None = Relationship(back_populates="attachment_records")
+    conversation: Conversation | None = Relationship(back_populates="attachments")
     knowledge_article: KnowledgeArticle | None = Relationship(back_populates="attachments")

@@ -46,6 +46,12 @@ def configure_openapi(app: FastAPI, settings: Settings) -> None:
                         "Knowledge article management prepared for future semantic retrieval."
                     ),
                 },
+                {
+                    "name": "attachments",
+                    "description": (
+                        "Local file attachment upload, metadata, and download endpoints."
+                    ),
+                },
             ],
         )
         openapi_schema["info"]["x-service-name"] = "support-resolution-backend"

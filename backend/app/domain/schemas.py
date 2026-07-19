@@ -5,7 +5,6 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 from app.domain.models import (
-    AttachmentOwnerType,
     ConversationStatus,
     CustomerStatus,
     KnowledgeArticleStatus,
@@ -313,33 +312,41 @@ class KnowledgeArticleRead(BaseReadSchema):
 class AttachmentCreate(BaseModel):
     """Attachment creation schema."""
 
-    owner_type: AttachmentOwnerType
     ticket_id: UUID | None = None
-    message_id: UUID | None = None
+    conversation_id: UUID | None = None
     knowledge_article_id: UUID | None = None
     file_name: str = Field(min_length=1, max_length=255)
-    content_type: str = Field(min_length=1, max_length=120)
-    storage_url: str = Field(min_length=1, max_length=2048)
-    size_bytes: int = Field(default=0, ge=0)
+    original_name: str = Field(min_length=1, max_length=255)
+    mime_type: str = Field(min_length=1, max_length=120)
+    file_size: int = Field(default=0, ge=0)
+    storage_path: str = Field(min_length=1, max_length=2048)
+    uploaded_by: str | None = Field(default=None, max_length=120)
 
 
 class AttachmentUpdate(BaseModel):
     """Attachment update schema."""
 
     file_name: str | None = Field(default=None, min_length=1, max_length=255)
-    content_type: str | None = Field(default=None, min_length=1, max_length=120)
-    storage_url: str | None = Field(default=None, min_length=1, max_length=2048)
-    size_bytes: int | None = Field(default=None, ge=0)
+    original_name: str | None = Field(default=None, min_length=1, max_length=255)
+    mime_type: str | None = Field(default=None, min_length=1, max_length=120)
+    file_size: int | None = Field(default=None, ge=0)
+    storage_path: str | None = Field(default=None, min_length=1, max_length=2048)
+    uploaded_by: str | None = Field(default=None, max_length=120)
 
 
-class AttachmentRead(BaseReadSchema):
+class AttachmentRead(BaseModel):
     """Attachment read schema."""
 
-    owner_type: AttachmentOwnerType
+    id: UUID
+    created_at: datetime
     ticket_id: UUID | None
-    message_id: UUID | None
+    conversation_id: UUID | None
     knowledge_article_id: UUID | None
     file_name: str
-    content_type: str
-    storage_url: str
-    size_bytes: int
+    original_name: str
+    mime_type: str
+    file_size: int
+    storage_path: str
+    uploaded_by: str | None
+
+    model_config = ConfigDict(from_attributes=True)

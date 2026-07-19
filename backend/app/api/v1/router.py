@@ -2,6 +2,7 @@ from fastapi import APIRouter
 
 from app.agents.router import router as agents_router
 from app.api.v1.health import router as health_router
+from app.attachments.router import router as attachments_router
 from app.auth.router import router as auth_router
 from app.conversations.router import router as conversations_router
 from app.customers.router import router as customers_router
@@ -16,3 +17,4 @@ api_router.include_router(customers_router)
 api_router.include_router(tickets_router)
 api_router.include_router(conversations_router)
 api_router.include_router(knowledge_base_router)
+api_router.include_router(attachments_router)
