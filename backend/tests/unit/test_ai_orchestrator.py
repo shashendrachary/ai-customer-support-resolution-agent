@@ -22,6 +22,9 @@ from app.conversations.service import ConversationService
 from app.customers.models import Customer, CustomerStatus
 from app.db.session import create_session_factory
 from app.domain.models import SupportTicket
+from app.knowledge_base.models import ArticleStatus
+from app.knowledge_base.schemas import ArticleCreate
+from app.knowledge_base.service import KnowledgeArticleService
 from app.main import create_app
 from tests.unit.support import create_initialized_sqlite_engine, make_sqlite_settings
 
@@ -121,6 +124,7 @@ async def test_graph_initialization_and_execution() -> None:
         "load_context",
         "classify_intent",
         "determine_required_resources",
+        "retrieve_knowledge",
         "prepare_ai_context",
         "generate_placeholder_response",
     ]
@@ -150,6 +154,41 @@ async def test_node_execution() -> None:
     ]
     assert state["metadata"]["ai_context"]["selected_tool_count"] == 0
     assert state["ai_response"] is not None
+
+
+@pytest.mark.asyncio()
+async def test_retrieve_knowledge_injects_matching_articles_into_state() -> None:
+    """The orchestrator should populate retrieved documents from the knowledge base."""
+    engine = await create_initialized_sqlite_engine()
+    session_factory = create_session_factory(engine)
+
+    async with session_factory() as database_session:
+        knowledge_service = KnowledgeArticleService(database_session)
+        await knowledge_service.create_article(
+            ArticleCreate(
+                title="Refund policy",
+                content="Customers can request refunds within 30 days of purchase.",
+                summary="Refunds are available within 30 days.",
+                category="billing",
+                tags=["refund", "billing"],
+                status=ArticleStatus.PUBLISHED,
+            )
+        )
+        service = AIOrchestratorService(session=database_session)
+        state = create_initial_state(
+            conversation_id=uuid4(),
+            ticket_id=uuid4(),
+            customer_id=uuid4(),
+            user_message="I need help with my refund.",
+        )
+
+        final_state = await service.execute(state)
+
+        assert final_state["retrieved_documents"]
+        assert final_state["retrieved_documents"][0]["title"] == "Refund policy"
+        assert final_state["metadata"]["retrieved_count"] == 1
+
+    await engine.dispose()
 
 
 @pytest.mark.asyncio()

@@ -1,5 +1,6 @@
 """AI orchestrator service layer."""
 
+import re
 from time import perf_counter
 from typing import Any, cast
 from uuid import UUID
@@ -16,6 +17,9 @@ from app.conversations.schemas import MessageCreate
 from app.conversations.service import ConversationService
 from app.core.logging import get_logger
 from app.customers.service import CustomerNotFoundError, CustomerService
+from app.knowledge_base.models import ArticleStatus
+from app.knowledge_base.service import KnowledgeArticleService
+
 
 logger = get_logger(__name__)
 
@@ -33,6 +37,7 @@ class AIOrchestratorService:
         self.session = session
         self._conversation_service = ConversationService(session) if session is not None else None
         self._customer_service = CustomerService(session) if session is not None else None
+        self._knowledge_service = KnowledgeArticleService(session) if session is not None else None
 
     def initialize_graph(self) -> Any:
         """Initialize and return the compiled LangGraph workflow."""
@@ -55,6 +60,9 @@ class AIOrchestratorService:
         try:
             if self.session is not None and self._conversation_service is not None:
                 await self._prepare_conversation_context(initial_state)
+
+            if self.session is not None and self._knowledge_service is not None:
+                await self._retrieve_knowledge(initial_state)
 
             final_state = await self.execute(initial_state)
 
@@ -115,6 +123,8 @@ class AIOrchestratorService:
     async def execute(self, state: WorkflowState) -> WorkflowState:
         """Validate and execute the compiled LangGraph workflow."""
         self.validate_state(state)
+        if self.session is not None and self._knowledge_service is not None:
+            await self._retrieve_knowledge(state)
         logger.info(
             "ai_orchestrator_execution_started",
             request_id=str(state["request_id"]),
@@ -175,6 +185,70 @@ class AIOrchestratorService:
             for message in messages
         ]
         state["metadata"]["conversation_id"] = str(conversation.id)
+
+    async def _retrieve_knowledge(self, state: WorkflowState) -> None:
+        """Search published knowledge articles with a simple keyword-based relevance pass."""
+        if self._knowledge_service is None:
+            state["retrieved_documents"] = []
+            return
+
+        query = state["user_message"].strip()
+        if not query:
+            state["retrieved_documents"] = []
+            return
+
+        terms = [term for term in re.findall(r"[a-z0-9]+", query.lower()) if len(term) > 2]
+        if not terms:
+            terms = [query.lower()]
+
+        scored_articles: dict[str, dict[str, Any]] = {}
+        for term in terms:
+            try:
+                articles, _ = await self._knowledge_service.search_articles(
+                    query=term,
+                    page=1,
+                    page_size=5,
+                    status=ArticleStatus.PUBLISHED,
+                )
+            except Exception:
+                continue
+
+            for article in articles:
+                article_key = str(article.id)
+                payload = scored_articles.setdefault(
+                    article_key,
+                    {
+                        "article": article,
+                        "score": 0.0,
+                    },
+                )
+                title = article.title.lower()
+                content = (article.summary or article.content).lower()
+                tag_text = " ".join(article.tags).lower()
+                if term in title:
+                    payload["score"] += 1.0
+                if term in content:
+                    payload["score"] += 1.0
+                if term in tag_text:
+                    payload["score"] += 0.5
+
+        retrieved_documents = []
+        for payload in sorted(
+            scored_articles.values(), key=lambda item: item["score"], reverse=True
+        ):
+            article = payload["article"]
+            retrieved_documents.append(
+                {
+                    "document_id": str(article.id),
+                    "title": article.title,
+                    "content": article.summary or article.content,
+                    "score": round(payload["score"], 3),
+                    "metadata": {"category": article.category, "tags": article.tags},
+                }
+            )
+
+        state["retrieved_documents"] = retrieved_documents[:5]
+        state["metadata"]["retrieved_count"] = len(state["retrieved_documents"])
 
     async def _validate_customer_exists(self, customer_id: UUID) -> None:
         """Ensure the customer referenced by the workflow exists."""

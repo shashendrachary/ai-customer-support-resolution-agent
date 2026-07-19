@@ -14,7 +14,7 @@ class ConversationHistoryItem(TypedDict):
 
 
 class RetrievedDocument(TypedDict):
-    """Retrieved document placeholder for future RAG integration."""
+    """Retrieved document payload for lightweight keyword-based RAG."""
 
     document_id: str
     title: str

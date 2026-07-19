@@ -19,6 +19,7 @@ from app.ai.orchestrator.nodes import (
     load_context,
     prepare_ai_context,
 )
+from app.ai.orchestrator.nodes import retrieve_knowledge
 from app.ai.orchestrator.state import WorkflowState
 
 
@@ -28,6 +29,7 @@ def build_orchestrator_graph() -> Any:
     graph.add_node(LOAD_CONTEXT_NODE, load_context)
     graph.add_node(CLASSIFY_INTENT_NODE, classify_intent)
     graph.add_node(DETERMINE_RESOURCES_NODE, determine_required_resources)
+    graph.add_node("retrieve_knowledge", retrieve_knowledge)
     graph.add_node(PREPARE_AI_CONTEXT_NODE, prepare_ai_context)
     graph.add_node(GENERATE_RESPONSE_NODE, generate_placeholder_response)
     add_orchestrator_edges(graph)
