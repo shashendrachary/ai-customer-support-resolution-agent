@@ -1,7 +1,7 @@
 """Typed state for the AI orchestration workflow."""
 
 from datetime import UTC, datetime
-from typing import Any, TypedDict
+from typing import Any, NotRequired, TypedDict
 from uuid import UUID, uuid4
 
 
@@ -23,6 +23,14 @@ class RetrievedDocument(TypedDict):
     metadata: dict[str, Any]
 
 
+class ContextPayload(TypedDict):
+    """Generic context payload reserved for future data loaders."""
+
+    source: str
+    data: dict[str, Any]
+    loaded_at: datetime
+
+
 class WorkflowState(TypedDict):
     """LangGraph state shared across AI orchestration nodes."""
 
@@ -32,14 +40,20 @@ class WorkflowState(TypedDict):
     customer_id: UUID
     user_message: str
     conversation_history: list[ConversationHistoryItem]
+    customer_context: ContextPayload | None
+    ticket_context: ContextPayload | None
+    knowledge_context: ContextPayload | None
     retrieved_documents: list[RetrievedDocument]
     selected_tools: list[str]
-    tool_outputs: dict[str, Any]
-    ai_response: str | None
+    tool_results: dict[str, Any]
+    intent: str | None
     confidence_score: float
-    escalation_required: bool
+    ai_response: str | None
+    requires_human: bool
     metadata: dict[str, Any]
     timestamps: dict[str, datetime]
+    workflow_path: list[str]
+    error: NotRequired[str | None]
 
 
 def utc_now() -> datetime:
@@ -53,6 +67,7 @@ def create_initial_state(
     ticket_id: UUID,
     customer_id: UUID,
     user_message: str,
+    metadata: dict[str, Any] | None = None,
 ) -> WorkflowState:
     """Create the initial workflow state for a support request."""
     return WorkflowState(
@@ -62,12 +77,18 @@ def create_initial_state(
         customer_id=customer_id,
         user_message=user_message.strip(),
         conversation_history=[],
+        customer_context=None,
+        ticket_context=None,
+        knowledge_context=None,
         retrieved_documents=[],
         selected_tools=[],
-        tool_outputs={},
-        ai_response=None,
+        tool_results={},
+        intent=None,
         confidence_score=0.0,
-        escalation_required=False,
-        metadata={},
+        ai_response=None,
+        requires_human=False,
+        metadata=metadata or {},
         timestamps={"created_at": utc_now()},
+        workflow_path=[],
+        error=None,
     )

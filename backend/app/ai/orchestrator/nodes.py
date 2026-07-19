@@ -1,28 +1,56 @@
 """Reusable async LangGraph nodes for AI orchestration."""
 
+from app.ai.orchestrator.config import DEFAULT_AI_ORCHESTRATOR_CONFIG
 from app.ai.orchestrator.state import WorkflowState, utc_now
+from app.core.logging import get_logger
+
+logger = get_logger(__name__)
 
 
-async def load_conversation_context(state: WorkflowState) -> WorkflowState:
-    """Load conversation context placeholder."""
+def _record_transition(state: WorkflowState, node_name: str) -> None:
+    """Record and log a workflow node transition."""
+    state["workflow_path"].append(node_name)
+    logger.info(
+        "ai_orchestrator_node_transition",
+        request_id=str(state["request_id"]),
+        node=node_name,
+    )
+
+
+async def load_context(state: WorkflowState) -> WorkflowState:
+    """Load placeholder request context.
+
+    Future memory, CRM, ticket, and knowledge loaders can replace this node
+    without changing the graph topology.
+    """
+    _record_transition(state, "load_context")
     state["conversation_history"] = []
+    now = utc_now()
+    state["customer_context"] = {
+        "source": "placeholder_customer_context",
+        "data": {"customer_id": str(state["customer_id"])},
+        "loaded_at": now,
+    }
+    state["ticket_context"] = {
+        "source": "placeholder_ticket_context",
+        "data": {"ticket_id": str(state["ticket_id"])},
+        "loaded_at": now,
+    }
+    state["knowledge_context"] = {
+        "source": "placeholder_knowledge_context",
+        "data": {"documents_available": 0},
+        "loaded_at": now,
+    }
     state["metadata"]["context_loaded"] = True
     state["timestamps"]["context_loaded_at"] = utc_now()
     return state
 
 
-async def analyze_request(state: WorkflowState) -> WorkflowState:
-    """Analyze the incoming user request with deterministic placeholder logic."""
+async def classify_intent(state: WorkflowState) -> WorkflowState:
+    """Classify request intent with deterministic placeholder logic."""
+    _record_transition(state, "classify_intent")
     normalized_message = " ".join(state["user_message"].split())
     state["user_message"] = normalized_message
-    state["metadata"]["message_length"] = len(normalized_message)
-    state["metadata"]["contains_question"] = "?" in normalized_message
-    state["timestamps"]["request_analyzed_at"] = utc_now()
-    return state
-
-
-async def determine_intent(state: WorkflowState) -> WorkflowState:
-    """Determine request intent with keyword-based placeholder logic."""
     message = state["user_message"].lower()
     if any(keyword in message for keyword in ("refund", "billing", "invoice", "payment")):
         intent = "billing_support"
@@ -33,31 +61,57 @@ async def determine_intent(state: WorkflowState) -> WorkflowState:
     else:
         intent = "general_support"
 
-    state["metadata"]["intent"] = intent
-    state["timestamps"]["intent_determined_at"] = utc_now()
+    state["intent"] = intent
+    state["metadata"]["message_length"] = len(normalized_message)
+    state["metadata"]["contains_question"] = "?" in normalized_message
+    state["timestamps"]["intent_classified_at"] = utc_now()
     return state
 
 
-async def determine_required_tools(state: WorkflowState) -> WorkflowState:
-    """Select required tools placeholder without executing tool calls."""
-    intent = state["metadata"].get("intent")
+async def determine_required_resources(state: WorkflowState) -> WorkflowState:
+    """Determine future data/tool resources required by the request."""
+    _record_transition(state, "determine_required_resources")
+    intent = state["intent"] or DEFAULT_AI_ORCHESTRATOR_CONFIG.default_intent
     state["selected_tools"] = []
-    state["metadata"]["tool_selection_reason"] = (
-        f"No tools selected for placeholder intent '{intent}'."
+    state["retrieved_documents"] = []
+    state["metadata"]["required_resources"] = ["conversation_context", "ticket_context"]
+    if intent in {"billing_support", "technical_support"}:
+        state["metadata"]["required_resources"].append("knowledge_context")
+    state["metadata"]["resource_selection_reason"] = (
+        f"Placeholder resource selection for intent '{intent}'."
     )
-    state["timestamps"]["tools_determined_at"] = utc_now()
+    state["timestamps"]["resources_determined_at"] = utc_now()
+    return state
+
+
+async def prepare_ai_context(state: WorkflowState) -> WorkflowState:
+    """Prepare normalized AI context for future prompt/model execution."""
+    _record_transition(state, "prepare_ai_context")
+    state["metadata"]["ai_context"] = {
+        "conversation_history_count": len(state["conversation_history"]),
+        "retrieved_document_count": len(state["retrieved_documents"]),
+        "selected_tool_count": len(state["selected_tools"]),
+    }
+    state["timestamps"]["ai_context_prepared_at"] = utc_now()
     return state
 
 
 async def generate_placeholder_response(state: WorkflowState) -> WorkflowState:
-    """Generate a deterministic placeholder AI response."""
-    intent = str(state["metadata"].get("intent", "general_support"))
-    escalation_required = intent == "escalation_request"
-    state["ai_response"] = (
-        "Your request has been received and routed through the AI orchestration workflow. "
-        "A production response generator will be connected in a future module."
+    """Generate a deterministic placeholder response for the current workflow."""
+    _record_transition(state, "generate_placeholder_response")
+    config = DEFAULT_AI_ORCHESTRATOR_CONFIG
+    intent = state["intent"] or config.default_intent
+    requires_human = intent == "escalation_request"
+    state["ai_response"] = config.placeholder_response
+    state["confidence_score"] = (
+        config.human_required_confidence if requires_human else config.default_confidence
     )
-    state["confidence_score"] = 0.92 if not escalation_required else 0.72
-    state["escalation_required"] = escalation_required
+    state["requires_human"] = requires_human
     state["timestamps"]["response_generated_at"] = utc_now()
     return state
+
+
+# Backwards-compatible aliases for the earlier foundation names.
+load_conversation_context = load_context
+determine_intent = classify_intent
+determine_required_tools = determine_required_resources

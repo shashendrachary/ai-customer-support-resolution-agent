@@ -12,6 +12,7 @@ class AIProcessRequest(BaseModel):
     ticket_id: UUID
     customer_id: UUID
     message: str = Field(min_length=1)
+    metadata: dict[str, str | int | float | bool | None] = Field(default_factory=dict)
 
     @field_validator("message")
     @classmethod
@@ -27,7 +28,15 @@ class AIProcessResponse(BaseModel):
     """AI orchestration response payload."""
 
     response: str
-    confidence: float = Field(ge=0.0, le=1.0)
     intent: str
+    confidence: float = Field(ge=0.0, le=1.0)
+    requires_human: bool
+    processing_time: float
+    workflow_path: list[str]
     tools_used: list[str]
-    escalation_required: bool
+    error: str | None = None
+
+    @property
+    def escalation_required(self) -> bool:
+        """Return backward-compatible escalation flag."""
+        return self.requires_human
