@@ -52,6 +52,10 @@ def configure_openapi(app: FastAPI, settings: Settings) -> None:
                         "Local file attachment upload, metadata, and download endpoints."
                     ),
                 },
+                {
+                    "name": "search",
+                    "description": "Unified keyword search across support resources.",
+                },
             ],
         )
         openapi_schema["info"]["x-service-name"] = "support-resolution-backend"
